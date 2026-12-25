@@ -4785,7 +4785,8 @@ async function tandaiTerkirim(id,terkirim){
   await save({collection:'guests',action:'save',id:g.id,version:g.version,requestId:uuid(),data:C.validate('guests',data)});
 }
 function tanyaTerkirim(id,nama){
-  openModal('Sudah terkirim?','<p class="subtitle" style="font-size:15px">Undangan untuk <strong>'+esc(nama)+'</strong> dibuka di WhatsApp. Kalau pesannya sudah kamu kirim, tandai di sini.</p><div id="kirim-galat" role="alert"></div><div class="form-actions"><button type="button" class="button secondary" id="kirim-belum">Belum</button><button type="button" class="button" id="kirim-sudah">Sudah terkirim</button></div>');
+  openModal('Sudah terkirim?','<p class="subtitle" style="font-size:15px">Undangan untuk <strong>'+esc(nama)+'</strong> dibuka di WhatsApp. Kalau pesannya sudah kamu kirim, tandai di sini.</p><div id="kirim-galat" role="alert"></div><div class="form-actions"><button type="button" class="button secondary" id="kirim-lihat">Lihat pesan</button><button type="button" class="button secondary" id="kirim-belum">Belum</button><button type="button" class="button" id="kirim-sudah">Sudah terkirim</button></div>');
+  $('kirim-lihat').onclick=()=>lihatPesan(db.guests.find(x=>x.id===id));
   $('kirim-belum').onclick=()=>$('modal').close();
   $('kirim-sudah').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await tandaiTerkirim(id,true);$('modal').close();}catch(x){$('kirim-galat').innerHTML='<div class="error">'+esc(x.message)+'</div>';b.disabled=false;}};
 }
@@ -4820,20 +4821,40 @@ drawInvitationRows=function(){
 };
 // Kotak pesan mengikuti panjang isinya supaya tidak perlu digulir
 const kirimSebelumTinggi=kirimUndangan;
-shareGuestInvitation=invitationModal=function(g){kirimSebelumTinggi(g);const p=$('undangan-pesan');if(p)p.style.height=Math.min(p.scrollHeight+4,innerHeight*.66)+'px';};
-// Formulir tamu: isian penting saja, sisanya di "Lainnya"
+// Ikon WhatsApp di baris tamu langsung membuka WhatsApp; pesan tampil dulu hanya kalau sudah terkirim atau jendela diblokir
+const lihatPesan=function(g){kirimSebelumTinggi(g);const p=$('undangan-pesan');if(p)p.style.height=Math.min(p.scrollHeight+4,innerHeight*.66)+'px';};
+shareGuestInvitation=invitationModal=function(g){
+  if(!g||digitalTerkirim(g)){lihatPesan(g);return;}
+  const jendela=window.open(waLink(g.contact,pesanUndangan(g.name)),'_blank');
+  if(!jendela){lihatPesan(g);return;}
+  try{jendela.opener=null;}catch{}
+  if(C.can(principal,'guests',true))tanyaTerkirim(g.id,g.name);
+};
+// Formulir tamu: cukup nama, sisanya di "Lainnya"
 const editSebelumRingkas=edit;
 edit=function(key,record){
   editSebelumRingkas(key,record);const f=$('edit-form');if(key!=='guests'||!f||!f.dataset.invitationEditor)return;
   const kotak=n=>f.elements[n]?.closest('.field'),grid=f.querySelector('.form-grid'),lain=document.createElement('details');lain.className='tamu-lainnya';lain.innerHTML='<summary>Lainnya</summary><div class="form-grid"></div>';
   kotak('name')?.classList.add('guest-field-full');f.elements.name.placeholder='Contoh: Bapak Ahmad dan keluarga';
-  const wa=kotak('contact');if(wa){wa.querySelector('label').textContent='WhatsApp';f.elements.contact.inputMode='tel';f.elements.contact.placeholder='0812…';kotak('name').after(wa);}
-  const alamat=kotak('address');if(alamat&&wa)wa.after(alamat);
-  ['digital','note'].forEach(n=>{const k=kotak(n);if(k)lain.lastElementChild.append(k);});
-  // Teks bantuan, catat kehadiran, dan lampiran
+  // Alamat dan kelompok boleh kosong; tamu baru dianggap undangan digital
+  for(const [n,teks] of [['address','Alamat'],['group','Kelompok']]){f.elements[n].required=false;kotak(n).querySelector('label').textContent=teks;}
+  kotak('contact').querySelector('label').textContent='WhatsApp';f.elements.contact.inputMode='tel';f.elements.contact.placeholder='0812…';
+  if(!record){f.elements.invitationType.value='Digital';f.elements.invitationType.onchange();}
+  ['contact','address','group','newGroup','side','invitationType','digital','note'].forEach(n=>{const k=kotak(n);if(k)lain.lastElementChild.append(k);});
+  f.addEventListener('invalid',e=>{if(lain.contains(e.target))lain.open=true;},true);
+  // Catat kehadiran dan lampiran
   const kaki=f.querySelector('.modal-foot'),pakai=new Set([grid,kaki,$('form-error'),...f.querySelectorAll('.invitation-duplicate-warning')]);
+  f.querySelector('.invitation-help')?.remove();
   (grid.parentElement===f?[]:[...grid.parentElement.children]).concat([...f.children]).forEach(n=>{if(n.contains(grid)||n.contains(kaki)||pakai.has(n)||[...pakai].some(p=>p&&n.contains(p)))return;lain.append(n);});
   if(kaki)kaki.before(lain);else f.append(lain);
+  const simpan=f.querySelector('[type="submit"]');
+  if(!record&&simpan){
+    const kirim=document.createElement('button');kirim.type='submit';kirim.id='simpan-kirim';kirim.className='button';kirim.innerHTML=icon('whatsapp')+'Simpan & kirim';simpan.classList.add('secondary');simpan.after(kirim);
+    const simpanAsli=f.onsubmit;
+    f.onsubmit=async e=>{const lanjut=e.submitter===kirim,lama=new Set(db.guests.map(g=>g.id));kirim.disabled=true;try{await simpanAsli.call(f,e);}finally{kirim.disabled=false;}
+      if(lanjut&&!$('modal').open){const g=db.guests.find(x=>!lama.has(x.id));if(g)shareGuestInvitation(g);}};
+  }
+  if(!record)f.elements.name.focus();
 };
 {const gaya=document.createElement('style');gaya.textContent='.tamu-lainnya{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}.tamu-lainnya summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--muted);list-style:none}.tamu-lainnya summary::-webkit-details-marker{display:none}.tamu-lainnya summary::before{content:"+";font-size:18px;width:14px}.tamu-lainnya[open] summary::before{content:"\\2212"}#undangan-umum{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px}#undangan-umum strong{display:block;font-size:14px}#undangan-umum span{display:block;color:var(--muted);font-size:12px}#undangan-umum .button{flex:none}#view#view#view.daftar-undangan>.metrics,.content:has(>#view#view#view.daftar-undangan) .footer-note,#view#view#view.daftar-undangan.satu-halaman .list-pagination{display:none!important}#undangan-umum{background:none;border:0;border-radius:0;padding:0 2px;margin:0 0 10px}#undangan-umum>div{display:flex;align-items:baseline;gap:8px}@media(max-width:800px){#view#view#view.daftar-undangan .invitation-table :is(th,td):is(:nth-child(2),:nth-child(3)),#view#view#view.daftar-undangan .invitation-actions [data-invite-view]{display:none!important}#view#view#view.daftar-undangan table.table.invitation-table :is(th,td):nth-child(1){width:auto!important}#view#view#view.daftar-undangan table.table.invitation-table :is(th,td):nth-child(4){width:80px!important}#view#view#view.daftar-undangan table.table.invitation-table :is(th,td):nth-child(5){width:92px!important}#view#view#view.daftar-undangan .invitation-actions{gap:8px!important}#view#view#view.daftar-undangan .invite-name-button{white-space:normal!important;overflow:visible!important;text-align:left;line-height:1.35}}#view .invitation-toolbar #export{padding:0!important;display:grid!important;place-items:center;overflow:hidden}#view .invitation-toolbar #export[hidden]{display:none!important}#view .invitation-toolbar #export svg{margin:0;width:17px;height:17px}.undangan-aksi{flex-wrap:wrap;gap:8px}#undangan-pesan{width:100%;margin-top:8px;font:inherit;font-size:14px;line-height:1.4;color:inherit;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical;overflow-wrap:anywhere}.doc-edit-icon.sudah-terkirim{color:#23743d!important;background:#dff1e2!important;border-color:#a9d5b2!important}';document.head.append(gaya);}
 reload();
