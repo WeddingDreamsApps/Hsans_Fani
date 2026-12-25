@@ -1801,6 +1801,7 @@ async function gatewayAuth(path,body,token){
 async function gatewayAccessToken(){
   if(!gatewaySession?.access_token)throw new Error('Silakan masuk terlebih dahulu.');
   if(gatewaySession.expires_at>Date.now()/1000+60)return gatewaySession.access_token;
+  if(gatewaySession.access_token.startsWith('sn_')){storeGatewaySession(null);throw new Error('Sesi berakhir. Silakan masuk kembali.');}
   if(!gatewayRefresh)gatewayRefresh=gatewayAuth('token?grant_type=refresh_token',{refresh_token:gatewaySession.refresh_token}).then(data=>{storeGatewaySession({...data,expires_at:Math.floor(Date.now()/1000)+data.expires_in});return data.access_token;}).catch(error=>{storeGatewaySession(null);throw error;}).finally(()=>gatewayRefresh=null);
   return gatewayRefresh;
 }
@@ -1812,7 +1813,7 @@ function gatewayLoginView(message){
 }
 function gatewayAccountButton(){
   let button=$('gateway-signout');if(!button){button=document.createElement('button');button.id='gateway-signout';button.className='text-button';$('view').closest('main').querySelector('.topright').prepend(button);}
-  button.textContent=gatewaySession?'Keluar':'Masuk';button.onclick=async()=>{if(busy){toast('Tunggu penyimpanan selesai.');return;}if(gatewaySession){if(!await gatewayConfirmLogout())return;const token=gatewaySession.access_token;storeGatewaySession(null);db=C.blank();localFiles.clear();gatewayLoginView();gatewayAccountButton();try{await gatewayAuth('logout',{},token);}catch{}}else gatewayLoginView();};
+  button.textContent=gatewaySession?'Keluar':'Masuk';button.onclick=async()=>{if(busy){toast('Tunggu penyimpanan selesai.');return;}if(gatewaySession){if(!await gatewayConfirmLogout())return;const token=gatewaySession.access_token;storeGatewaySession(null);db=C.blank();localFiles.clear();gatewayLoginView();gatewayAccountButton();try{if(token.startsWith('sn_'))await fetch(gatewayConfig.workerUrl,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({method:'logoutAccount'}),signal:AbortSignal.timeout(20000)});else await gatewayAuth('logout',{},token);}catch{}}else gatewayLoginView();};
 }
 if(usingSupabaseGateway){
   live=true;principal={owner:false,email:'',role:'Belum masuk',permissions:{}};
@@ -1824,7 +1825,7 @@ if(usingSupabaseGateway){
     let data;try{data=await response.json();}catch{throw new Error('Penghubung belum tersedia.');}
     if(!response.ok){if(response.status===401)storeGatewaySession(null);throw new Error(data.error||'Penyimpanan belum berhasil.');}return data;
   };
-  const reloadBeforeGateway=reload;reload=async function(){try{validateGatewayConfig();if(!gatewaySession){gatewayLoginView();gatewayAccountButton();return;}await reloadBeforeGateway();gatewayAccountButton();}catch(error){gatewayLoginView(error.message);gatewayAccountButton();}};
+  const reloadBeforeGateway=reload;reload=async function(){try{validateGatewayConfig();if(!gatewaySession){gatewayLoginView();gatewayAccountButton();return;}await reloadBeforeGateway();if(!gatewaySession)gatewayLoginView('Sesi berakhir. Silakan masuk kembali.');gatewayAccountButton();}catch(error){gatewayLoginView(error.message);gatewayAccountButton();}};
   const renderBeforeGateway=render;render=function(){if(!gatewaySession){gatewayLoginView();gatewayAccountButton();return;}renderBeforeGateway();gatewayAccountButton();};
 }
 
@@ -4765,8 +4766,7 @@ async function weddingPanel(){
  }catch(err){$('wed-status').textContent=err.message;}finally{e.target.disabled=false;}
  };
 }
-const renderBeforeWedding=render;
-render=function(){renderBeforeWedding();if(!gatewaySession||!principal.owner)return;const nav=$('nav');if(nav&&!$('wedding-manager-nav')){const b=document.createElement('button');b.id='wedding-manager-nav';b.type='button';b.innerHTML=icon('guests')+'<span>Undangan Digital</span>';b.onclick=weddingPanel;nav.append(b);}};
+
 
 /* ===== Undangan umum dan khusus: satu alamat, nama tamu ditambahkan di belakangnya ===== */
 // Isi acara harus sama dengan undangan. Kalau jadwal di undangan berubah, ubah juga di sini.
