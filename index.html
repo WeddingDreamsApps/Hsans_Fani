@@ -4668,7 +4668,7 @@ guestTabControls=function(){guestControlsBeforeQr();if(route!=='guests')return;l
 /* Display only. Original records, editors and action handlers stay authoritative. */
 function alignFeatureRows(){
  const view=document.getElementById('view');if(!view)return;
- view.classList.toggle('dashboard-no-currency',route==='dashboard');view.classList.toggle('compact-guests-view',route==='guests');
+ view.classList.toggle('dashboard-no-currency',route==='dashboard');view.classList.toggle('compact-guests-view',route==='guests');view.classList.toggle('daftar-undangan',route==='guests'&&guestTab!=='book');
  view.querySelectorAll('table.table:not(.user-permission-matrix)').forEach(table=>{
   const heads=[...table.querySelectorAll('thead th')];if(heads.length<2)return;
   table.classList.add('aligned-data-table');
@@ -4743,10 +4743,10 @@ function weddingCsv(){
 async function weddingPanel(){
  try{await weddingSync();}catch(e){toast(e.message);return;}
  const list=weddingData.invitations,photos=weddingData.photos,m=weddingData.media||{};
- openModal('Undangan digital','<div class="notice">Tamu di aplikasi tersambung ke undangan pribadi. RSVP bersifat pribadi; ucapan dan foto hanya tampil setelah ditinjau.</div><div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap"><a class="button secondary" href="https://weddingdreamsapps.github.io/Hasanudin-Efani-Angreini/" target="_blank" rel="noopener">Buka undangan</a><button class="button secondary" id="wed-refresh">Muat ulang</button><button class="button secondary" id="wed-import-rsvp">Perbarui daftar tamu dari RSVP</button><button class="button secondary" id="wed-csv">Ekspor RSVP</button></div><p class="subtitle">'+list.length+' undangan · '+list.filter(i=>i.attendance==='Hadir').length+' konfirmasi hadir · '+list.filter(i=>i.attendance==='Hadir').reduce((n,i)=>n+(i.guests||0),0)+' orang</p><label class="field" style="margin:18px 0">Cari tamu<input id="wed-search" placeholder="Nama atau kehadiran"></label><div id="wed-rows"></div><h3 style="margin-top:24px">Foto tamu</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'+photos.map(p=>'<article class="card" style="padding:12px"><img src="'+esc(p.image_data)+'" alt="'+esc(p.caption||'Foto tamu')+'" style="width:100%;max-height:180px;object-fit:contain"><strong>'+esc(p.guest_name)+'</strong><p>'+esc(p.caption)+'</p><button class="button secondary" data-wed-photo="'+esc(p.id)+'">'+(p.approved?'Sembunyikan':'Setujui foto')+'</button></article>').join('')+(photos.length?'':'<p class="subtitle">Belum ada foto tamu.</p>')+'</div><h3 style="margin-top:26px">Media undangan</h3><form id="wed-media" class="form-grid" style="margin-top:14px"><label class="field full">Video background (HTTPS)<input name="background_video" type="url" value="'+esc(m.background_video||'')+'"></label><label class="field full">Musik (HTTPS; kosong memakai musik bawaan)<input name="music_url" type="url" value="'+esc(m.music_url||'')+'"></label><label class="field full">Foto galeri, satu URL HTTPS per baris<textarea name="gallery">'+esc((m.gallery||[]).join('\n'))+'</textarea></label><label class="field full">Unggah media<input id="wed-upload" type="file" accept="video/mp4,audio/mpeg,image/jpeg,image/png,image/webp"></label><label class="field">Gunakan sebagai<select id="wed-kind"><option value="background_video">Video background</option><option value="music_url">Musik</option><option value="gallery">Foto galeri</option></select></label><button class="button secondary" type="button" id="wed-upload-button">Unggah file</button><button class="button field full">Simpan media</button></form><p id="wed-status" role="status" class="subtitle"></p>');
+ openModal('Undangan digital','<div class="notice">Tamu di aplikasi tersambung ke undangan pribadi. RSVP bersifat pribadi; ucapan dan foto hanya tampil setelah ditinjau.</div><div class="form-actions" style="justify-content:flex-start;flex-wrap:wrap"><a class="button secondary" href="https://weddingdreamsapps.github.io/Efani-Hasanudin/" target="_blank" rel="noopener">Buka undangan</a><button class="button secondary" id="wed-refresh">Muat ulang</button><button class="button secondary" id="wed-import-rsvp">Perbarui daftar tamu dari RSVP</button><button class="button secondary" id="wed-csv">Ekspor RSVP</button></div><p class="subtitle">'+list.length+' undangan · '+list.filter(i=>i.attendance==='Hadir').length+' konfirmasi hadir · '+list.filter(i=>i.attendance==='Hadir').reduce((n,i)=>n+(i.guests||0),0)+' orang</p><label class="field" style="margin:18px 0">Cari tamu<input id="wed-search" placeholder="Nama atau kehadiran"></label><div id="wed-rows"></div><h3 style="margin-top:24px">Foto tamu</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'+photos.map(p=>'<article class="card" style="padding:12px"><img src="'+esc(p.image_data)+'" alt="'+esc(p.caption||'Foto tamu')+'" style="width:100%;max-height:180px;object-fit:contain"><strong>'+esc(p.guest_name)+'</strong><p>'+esc(p.caption)+'</p><button class="button secondary" data-wed-photo="'+esc(p.id)+'">'+(p.approved?'Sembunyikan':'Setujui foto')+'</button></article>').join('')+(photos.length?'':'<p class="subtitle">Belum ada foto tamu.</p>')+'</div><h3 style="margin-top:26px">Media undangan</h3><form id="wed-media" class="form-grid" style="margin-top:14px"><label class="field full">Video background (HTTPS)<input name="background_video" type="url" value="'+esc(m.background_video||'')+'"></label><label class="field full">Musik (HTTPS; kosong memakai musik bawaan)<input name="music_url" type="url" value="'+esc(m.music_url||'')+'"></label><label class="field full">Foto galeri, satu URL HTTPS per baris<textarea name="gallery">'+esc((m.gallery||[]).join('\n'))+'</textarea></label><label class="field full">Unggah media<input id="wed-upload" type="file" accept="video/mp4,audio/mpeg,image/jpeg,image/png,image/webp"></label><label class="field">Gunakan sebagai<select id="wed-kind"><option value="background_video">Video background</option><option value="music_url">Musik</option><option value="gallery">Foto galeri</option></select></label><button class="button secondary" type="button" id="wed-upload-button">Unggah file</button><button class="button field full">Simpan media</button></form><p id="wed-status" role="status" class="subtitle"></p>');
  const draw=()=>{
  const q=$('wed-search').value.toLowerCase();$('wed-rows').innerHTML=list.filter(i=>(i.guest_name+' '+(i.attendance||'Belum menjawab')).toLowerCase().includes(q)).map(i=>'<article class="card" style="padding:14px;margin-top:10px"><strong>'+esc(i.guest_name)+'</strong><p class="subtitle">'+esc(i.attendance||'Belum menjawab')+' · '+(i.guests||0)+' orang / kuota '+i.guest_limit+'</p><p style="white-space:pre-wrap">'+esc(i.message||'')+'</p><div class="form-actions" style="justify-content:flex-start;padding-top:10px;flex-wrap:wrap"><button class="button secondary" data-wed-copy="'+esc(i.token)+'">Salin tautan pribadi</button>'+(i.message&&i.publish?'<button class="button secondary" data-wed-wish="'+esc(i.token)+'">'+(i.approved?'Sembunyikan ucapan':'Setujui ucapan')+'</button>':'')+'</div></article>').join('')||'<p class="subtitle">Belum ada tamu. Tambahkan melalui Daftar Undangan.</p>';
- document.querySelectorAll('[data-wed-copy]').forEach(b=>b.onclick=()=>copyText('https://weddingdreamsapps.github.io/Hasanudin-Efani-Angreini/?t='+b.dataset.wedCopy));
+ document.querySelectorAll('[data-wed-copy]').forEach(b=>b.onclick=()=>copyText(linkTamu(list.find(i=>i.token===b.dataset.wedCopy)?.guest_name)));
  document.querySelectorAll('[data-wed-wish]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const i=list.find(i=>i.token===b.dataset.wedWish);await weddingManage('approve_wish',{token:i.token,approved:!i.approved});await weddingPanel();}catch(e){toast(e.message);b.disabled=false;}});
  };draw();$('wed-search').oninput=draw;
  $('wed-refresh').onclick=weddingPanel;$('wed-csv').onclick=weddingCsv;
@@ -4768,6 +4768,74 @@ async function weddingPanel(){
 const renderBeforeWedding=render;
 render=function(){renderBeforeWedding();if(!gatewaySession||!principal.owner)return;const nav=$('nav');if(nav&&!$('wedding-manager-nav')){const b=document.createElement('button');b.id='wedding-manager-nav';b.type='button';b.innerHTML=icon('guests')+'<span>Undangan Digital</span>';b.onclick=weddingPanel;nav.append(b);}};
 
+/* ===== Undangan umum dan khusus: satu alamat, nama tamu ditambahkan di belakangnya ===== */
+// Isi acara harus sama dengan undangan. Kalau jadwal di undangan berubah, ubah juga di sini.
+const UNDANGAN={alamat:'https://weddingdreamsapps.github.io/Efani-Hasanudin/',mempelai:'Hasanudin & Efani Angreini',waktu:'Kamis, 28 Januari 2027, 10.30 WIB',tempat:'Hutanamale, Puncak Sorik Marapi, Mandailing Natal',peta:'https://maps.google.com/?q=Pasar+Kampung+Lamo+Hutanamale+Puncak+Sorik+Marapi+Mandailing+Natal'};
+const linkTamu=nama=>UNDANGAN.alamat+(nama?'?to='+encodeURIComponent(String(nama).trim()).replace(/%20/g,'+'):'');
+const pesanUndangan=nama=>"Assalamu'alaikum Wr. Wb.\n\n"+(nama?'Yth. *'+nama+'*\n':'')+'Kami mengundang Bapak/Ibu/Saudara/i ke akad nikah kami:\n\n*'+UNDANGAN.mempelai+'*\n'+UNDANGAN.waktu+'\n'+UNDANGAN.tempat+'\n\nUndangan: '+linkTamu(nama)+'\n\nLokasi: '+UNDANGAN.peta+'\n\nKehadiran dan doanya sangat berarti bagi kami.';
+const waLink=(kontak,pesan)=>{let n=String(kontak||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);else if(n.startsWith('8'))n='62'+n;return 'https://wa.me/'+(/^\d{10,15}$/.test(n)?n:'')+'?text='+encodeURIComponent(pesan);};
+const digitalTerkirim=g=>I.read(g).digital;
+invitationLink=x=>linkTamu(x.name);
+async function tandaiTerkirim(id,terkirim){
+  const g=db.guests.find(x=>x.id===id);if(!g)throw Error('Tamu tidak ditemukan. Muat ulang halaman.');
+  // Undangan yang tercatat fisik saja menjadi fisik dan digital setelah dikirim lewat WhatsApp
+  const m=I.read(g);if(terkirim){if(m.type==='Fisik')m.type='Fisik & Digital';else if(!I.types.includes(m.type))m.type='Digital';}m.digital=terkirim;
+  if(!I.types.includes(m.type))m.type='Digital';
+  const data={...g,notes:I.encode(m),deliveryStatus:I.delivered(m)?'Dikirim':'Belum dikirim'};
+  await save({collection:'guests',action:'save',id:g.id,version:g.version,requestId:uuid(),data:C.validate('guests',data)});
+}
+function tanyaTerkirim(id,nama){
+  openModal('Sudah terkirim?','<p class="subtitle" style="font-size:15px">Undangan untuk <strong>'+esc(nama)+'</strong> dibuka di WhatsApp. Kalau pesannya sudah kamu kirim, tandai di sini.</p><div id="kirim-galat" role="alert"></div><div class="form-actions"><button type="button" class="button secondary" id="kirim-belum">Belum</button><button type="button" class="button" id="kirim-sudah">Sudah terkirim</button></div>');
+  $('kirim-belum').onclick=()=>$('modal').close();
+  $('kirim-sudah').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await tandaiTerkirim(id,true);$('modal').close();}catch(x){$('kirim-galat').innerHTML='<div class="error">'+esc(x.message)+'</div>';b.disabled=false;}};
+}
+function kirimUndangan(g){
+  const nama=g?g.name:'',boleh=g&&C.can(principal,'guests',true),sudah=g&&digitalTerkirim(g);
+  openModal(g?'Kirim undangan · '+nama:'Undangan umum',
+    '<p class="subtitle">'+(g?(waLink(g.contact,'').includes('wa.me/?')?'Belum ada nomor, pilih kontaknya di WhatsApp.':'Ke nomor '+esc(g.contact)):'Tanpa nama tamu, untuk grup dan status.')+'</p>'
+        +'<textarea id="undangan-pesan" rows="17" aria-label="Pesan undangan">'+esc(pesanUndangan(nama))+'</textarea>'
+    +'<div class="form-actions undangan-aksi">'+(sudah&&boleh?'<button type="button" class="button secondary" id="undangan-batal">Batalkan tanda terkirim</button>':'')+'<button type="button" class="button secondary" id="undangan-salin-link">Salin link</button><button type="button" class="button secondary" id="undangan-salin">Salin pesan</button><a class="button" id="undangan-wa" target="_blank" rel="noopener noreferrer" href="'+esc(waLink(g&&g.contact,pesanUndangan(nama)))+'">'+icon('whatsapp')+(sudah?'Kirim lagi':'Buka WhatsApp')+'</a></div>');
+  const salin=async(teks,kabar)=>{try{await navigator.clipboard.writeText(teks);toast(kabar);}catch(e){const p=$('undangan-pesan');p.focus();p.select();toast('Teks sudah dipilih, tekan salin.');}};
+  $('undangan-pesan').oninput=e=>{$('undangan-wa').href=waLink(g&&g.contact,e.target.value);};
+  $('undangan-salin-link').onclick=()=>salin(linkTamu(nama),'Link disalin.');
+  $('undangan-salin').onclick=()=>salin($('undangan-pesan').value,'Pesan disalin.');
+  if(boleh&&!sudah)$('undangan-wa').onclick=()=>setTimeout(()=>tanyaTerkirim(g.id,nama),350);
+  if($('undangan-batal'))$('undangan-batal').onclick=async e=>{e.target.disabled=true;try{await tandaiTerkirim(g.id,false);$('modal').close();}catch(x){toast(x.message);e.target.disabled=false;}};
+}
+shareGuestInvitation=kirimUndangan;invitationModal=kirimUndangan;
+const gambarTamuSebelumUndangan=drawInvitationRows;
+drawInvitationRows=function(){
+  gambarTamuSebelumUndangan();
+  const ekspor=$('export');if(ekspor&&route==='guests'){ekspor.title='Unduh daftar undangan (CSV)';ekspor.setAttribute('aria-label',ekspor.title);[...ekspor.childNodes].forEach(n=>{if(n.nodeType===3)n.remove();});}
+  let bar=$('undangan-umum');
+  const daftar=route==='guests'&&guestTab!=='book';$('view').classList.toggle('daftar-undangan',daftar);if(!daftar){bar?.remove();return;}
+  if(!bar){const tempat=document.querySelector('#view .toolbar');if(tempat){bar=document.createElement('div');bar.id='undangan-umum';bar.innerHTML='<div><strong></strong><span></span></div><button type="button" class="button secondary" title="Tanpa nama tamu, untuk grup dan status">'+icon('whatsapp')+'Undangan umum</button>';bar.querySelector('button').onclick=()=>shareGuestInvitation();tempat.before(bar);}}
+  if(bar){bar.querySelector('strong').textContent=db.guests.length+' undangan';bar.querySelector('span').textContent=db.guests.filter(digitalTerkirim).length+' terkirim';}
+  $('view').classList.toggle('satu-halaman',db.guests.length<=10);
+  $('records').querySelectorAll('tr[data-row-id]').forEach(tr=>{
+    const g=db.guests.find(x=>x.id===tr.dataset.rowId);if(!g)return;const sudah=digitalTerkirim(g),lencana=tr.querySelector('td .badge'),b=tr.querySelector('[data-invite-arrival]');
+    if(lencana&&!C.attendance(g).length){lencana.textContent=sudah?'Terkirim':'Belum';lencana.title=sudah?'Undangan digital sudah terkirim':'Undangan digital belum dikirim';lencana.classList.toggle('green',sudah);}
+    if(b){b.classList.toggle('sudah-terkirim',sudah);b.title=sudah?'Sudah terkirim, buka lagi':'Kirim lewat WhatsApp';b.setAttribute('aria-label',(sudah?'Sudah terkirim ke ':'Kirim undangan ke ')+g.name+' lewat WhatsApp');}
+  });
+};
+// Kotak pesan mengikuti panjang isinya supaya tidak perlu digulir
+const kirimSebelumTinggi=kirimUndangan;
+shareGuestInvitation=invitationModal=function(g){kirimSebelumTinggi(g);const p=$('undangan-pesan');if(p)p.style.height=Math.min(p.scrollHeight+4,innerHeight*.66)+'px';};
+// Formulir tamu: isian penting saja, sisanya di "Lainnya"
+const editSebelumRingkas=edit;
+edit=function(key,record){
+  editSebelumRingkas(key,record);const f=$('edit-form');if(key!=='guests'||!f||!f.dataset.invitationEditor)return;
+  const kotak=n=>f.elements[n]?.closest('.field'),grid=f.querySelector('.form-grid'),lain=document.createElement('details');lain.className='tamu-lainnya';lain.innerHTML='<summary>Lainnya</summary><div class="form-grid"></div>';
+  kotak('name')?.classList.add('guest-field-full');f.elements.name.placeholder='Contoh: Bapak Ahmad dan keluarga';
+  const wa=kotak('contact');if(wa){wa.querySelector('label').textContent='WhatsApp';f.elements.contact.inputMode='tel';f.elements.contact.placeholder='0812…';kotak('name').after(wa);}
+  const alamat=kotak('address');if(alamat&&wa)wa.after(alamat);
+  ['digital','note'].forEach(n=>{const k=kotak(n);if(k)lain.lastElementChild.append(k);});
+  // Teks bantuan, catat kehadiran, dan lampiran
+  const kaki=f.querySelector('.modal-foot'),pakai=new Set([grid,kaki,$('form-error'),...f.querySelectorAll('.invitation-duplicate-warning')]);
+  (grid.parentElement===f?[]:[...grid.parentElement.children]).concat([...f.children]).forEach(n=>{if(n.contains(grid)||n.contains(kaki)||pakai.has(n)||[...pakai].some(p=>p&&n.contains(p)))return;lain.append(n);});
+  if(kaki)kaki.before(lain);else f.append(lain);
+};
+{const gaya=document.createElement('style');gaya.textContent='.tamu-lainnya{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}.tamu-lainnya summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--muted);list-style:none}.tamu-lainnya summary::-webkit-details-marker{display:none}.tamu-lainnya summary::before{content:"+";font-size:18px;width:14px}.tamu-lainnya[open] summary::before{content:"\\2212"}#undangan-umum{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--white);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px}#undangan-umum strong{display:block;font-size:14px}#undangan-umum span{display:block;color:var(--muted);font-size:12px}#undangan-umum .button{flex:none}#view#view#view.daftar-undangan>.metrics,.content:has(>#view#view#view.daftar-undangan) .footer-note,#view#view#view.daftar-undangan.satu-halaman .list-pagination{display:none!important}#undangan-umum{background:none;border:0;border-radius:0;padding:0 2px;margin:0 0 10px}#undangan-umum>div{display:flex;align-items:baseline;gap:8px}@media(max-width:800px){#view#view#view.daftar-undangan .invitation-table :is(th,td):is(:nth-child(2),:nth-child(3)),#view#view#view.daftar-undangan .invitation-actions [data-invite-view]{display:none!important}#view#view#view.daftar-undangan table.table.invitation-table :is(th,td):nth-child(1){width:auto!important}#view#view#view.daftar-undangan table.table.invitation-table :is(th,td):nth-child(4){width:80px!important}#view#view#view.daftar-undangan table.table.invitation-table :is(th,td):nth-child(5){width:92px!important}#view#view#view.daftar-undangan .invitation-actions{gap:8px!important}#view#view#view.daftar-undangan .invite-name-button{white-space:normal!important;overflow:visible!important;text-align:left;line-height:1.35}}#view .invitation-toolbar #export{padding:0!important;display:grid!important;place-items:center;overflow:hidden}#view .invitation-toolbar #export[hidden]{display:none!important}#view .invitation-toolbar #export svg{margin:0;width:17px;height:17px}.undangan-aksi{flex-wrap:wrap;gap:8px}#undangan-pesan{width:100%;margin-top:8px;font:inherit;font-size:14px;line-height:1.4;color:inherit;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical;overflow-wrap:anywhere}.doc-edit-icon.sudah-terkirim{color:#23743d!important;background:#dff1e2!important;border-color:#a9d5b2!important}';document.head.append(gaya);}
 reload();
 </script></body></html>
 
