@@ -55,6 +55,7 @@ var WeddingCore = (function () {
       else if(['amount','budget','target','quota','attending','capacity','quantity'].includes(field))out[field]=amount(value,field);
       else {requireThat(value==null||typeof value==='string','Format kolom tidak valid.');out[field]=String(value||'').trim();requireThat(out[field].length<=(field==='attendanceLedger'?30000:field==='notes'?3000:field==='permissions'?3000:field.endsWith('Url')?1000:250),'Teks terlalu panjang.');}
     }
+    if(key==='profile')for(const f of ['pesanUmum','pesanPerorangan','pesanKelompok'])if(typeof input[f]==='string'){out[f]=input[f].trim();requireThat(out[f].length<=2500,'Pesan undangan terlalu panjang.');}
     requireThat(out.name.length>0,'Nama atau judul wajib diisi.');
     if(out.date)requireThat(/^\d{4}-\d{2}-\d{2}$/.test(out.date)&&!isNaN(Date.parse(out.date)),'Tanggal tidak valid.');
     if(statuses[key])requireThat(statuses[key].includes(out.status),'Status tidak valid.');
@@ -212,7 +213,7 @@ var WeddingCore = (function () {
   }
   function csv(rows){const keys=[...new Set(rows.flatMap(x=>Object.keys(x).filter(k=>!['payments','files'].includes(k))))];const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';return '\uFEFF'+[keys,...rows.map(r=>keys.map(k=>r[k]))].map(r=>r.map(cell).join(',')).join('\r\n');}
   function can(actor,key,write){if(actor?.owner)return true;if(key==='users')return false;return actor?.permissions?.[key]==='write'||(!write&&actor?.permissions?.[key]==='read');}
-  function visible(db,actor){const copy=blank();for(const key of Object.keys(modules))copy[key]=can(actor,key,false)?db[key]:[];return copy;}
+  function visible(db,actor){const copy=blank();for(const key of Object.keys(modules))copy[key]=can(actor,key,false)?db[key]:[];const p=db.profile?.[0]||{};copy._pesan={pesanUmum:p.pesanUmum||'',pesanPerorangan:p.pesanPerorangan||'',pesanKelompok:p.pesanKelompok||''};return copy;}
   return {modules,statuses,blank,money,amount,validate,netPaid,attendance,preparationCost,financeRows,financePaid,paidFinanceRows,totals,mutate,csv,can,visible};
 })();
 if(typeof module!=='undefined')module.exports=WeddingCore;
@@ -4811,13 +4812,57 @@ const UNDANGAN={alamat:'https://weddingdreamsapps.github.io/Efani-Hasanudin/',me
 // Undangan kelompok (grup WhatsApp): satu baris, satu link untuk semua anggota, tanpa konfirmasi kehadiran
 const KELOMPOK='Undangan kelompok',kelompokTamu=g=>!!g&&g.group===KELOMPOK;
 const linkTamu=(nama,kelompok)=>UNDANGAN.alamat+(nama?(kelompok?'?grup=':'?to=')+encodeURIComponent(String(nama).trim()).replace(/%20/g,'+'):'');
-const pesanUndangan=(nama,kelompok)=>{
+const pesanBawaan=(nama,kelompok)=>{
   const n=String(nama||'').trim(),sapa=n?(kelompok&&!/^(keluarga|kel\.)/i.test(n)?'Keluarga besar ':'')+n:'',yth=n?'Yth. *'+sapa+'*\n\n':'',tamu=n||'Bapak/Ibu/Saudara/i',grup=sapa?sapa.replace(/^Keluarga besar /,'keluarga besar '):'teman-teman';
   return "Assalamu'alaikum Wr. Wb.\n\n"+yth+'Dengan memohon rahmat dan rida Allah SWT, kami '+(kelompok?'ingin berbagi kabar bahagia sekaligus mengundang '+grup+' ke':'mengundang '+tamu+' untuk hadir di')+' akad nikah kami:\n\n*'+UNDANGAN.mempelai+'*\n'+UNDANGAN.waktu+'\n'+UNDANGAN.tempat+'\n\nUndangan lengkap dan petunjuk lokasi:\n'+linkTamu(nama,kelompok)+'\n\n'
     +(kelompok?'Mohon maaf undangan ini kami sampaikan secara digital, karena kami belum bisa menemui '+grup+' satu per satu.\n\nKami senang sekali kalau teman-teman bisa hadir. Yang berhalangan karena jarak, doanya sudah sangat berarti. Ucapan dan doa bisa ditulis langsung di dalam undangan.'
       :'Mohon maaf undangan ini kami sampaikan secara digital, karena kami belum bisa datang langsung menemui '+tamu+'. Semoga tidak mengurangi rasa hormat kami.\n\nMohon isi konfirmasi hadir di dalam undangan, supaya kami bisa menyambut dengan baik.\n\nKehadiran dan doanya sangat berarti bagi kami.')
     +"\n\nWassalamu'alaikum Wr. Wb.";
 };
+// Isi pesan bisa diatur di dashboard; [nama] dan [link] diganti otomatis. Kosong = teks awal
+const JENIS_PESAN={umum:['Umum','pesanUmum'],perorangan:['Perorangan','pesanPerorangan'],kelompok:['Kelompok','pesanKelompok']};
+const teksAwal=j=>{const n=j==='umum'?'':'[nama]',k=j==='kelompok';return pesanBawaan(n,k).replace(linkTamu(n,k),'[link]');};
+const teksPesan=j=>String((db._pesan||db.profile?.[0]||{})[JENIS_PESAN[j][1]]||'').trim()||teksAwal(j);
+const isiPesan=(teks,nama,kelompok)=>{
+  const n=String(nama||'').trim();
+  // "Keluarga besar Keluarga Pak Ahmad" cukup ditulis namanya
+  if(kelompok&&/^(keluarga|kel\.)/i.test(n))teks=teks.replace(/keluarga besar \[nama\]/gi,'[nama]');
+  return teks.replace(/\[(nama|link)\]/gi,(_,k)=>k.toLowerCase()==='link'?linkTamu(n,kelompok):n||'Bapak/Ibu/Saudara/i');
+};
+const pesanUndangan=(nama,kelompok)=>{const ada=!!String(nama||'').trim();return isiPesan(teksPesan(!ada?'umum':kelompok?'kelompok':'perorangan'),nama,ada&&kelompok);};
+// Tampilan pesan seperti di chat WhatsApp: *tebal*, _miring_, ~coret~, link biru
+const formatWa=teks=>teks.split(/(https?:\/\/\S+)/).map((b,i)=>i%2?'<a>'+esc(b)+'</a>':['*b','_i','~s'].reduce((h,[c,t])=>h.replace(new RegExp('(^|[^\\w'+c+'])\\'+c+'(?! )([^\\n\\'+c+']*[^\\s\\'+c+'])\\'+c+'(?![\\w'+c+'])','g'),'$1<'+t+'>$2</'+t+'>'),esc(b))).join('');
+const chatWa=teks=>'<div class="wa-pesan">'+(teks.includes(UNDANGAN.alamat)?'<div class="wa-kartu"><img src="'+UNDANGAN.alamat+'bagikan.jpg" alt="" onerror="this.remove()"><div><b>Undangan Pernikahan Hasanudin &amp; Efani</b><span>Kamis, 28 Januari 2027. Ketuk untuk membuka undangan.</span><small>weddingdreamsapps.github.io</small></div></div>':'')+'<div class="wa-teks">'+formatWa(teks)+'</div><div class="wa-jam">'+new Date().toTimeString().slice(0,5).replace(':','.')+'<svg viewBox="0 0 18 11" aria-hidden="true"><path d="M1 6l3.5 3.5L12 1.5M7.5 8.5l1 1L16 1.5"/></svg></div></div>';
+function aturPesan(){
+  const isi={},contoh={umum:'',perorangan:'Bapak Ahmad',kelompok:'Rekan Kantor'};let j='umum';
+  for(const k in JENIS_PESAN)isi[k]=teksPesan(k);
+  openModal('Atur isi pesan','<div class="saring-ucapan" role="group" aria-label="Jenis pesan">'+Object.entries(JENIS_PESAN).map(([k,v])=>'<button type="button" data-jenis-pesan="'+k+'">'+v[0]+'</button>').join('')+'</div>'
+    +'<div class="atur-dua"><div><p class="subtitle" id="atur-info"></p><textarea id="atur-teks" rows="13" maxlength="2500" aria-label="Isi pesan"></textarea>'
+    +'<div class="atur-sisip"><button type="button" class="button secondary" data-sisip="[nama]">+ Nama</button><button type="button" class="button secondary" data-sisip="[link]">+ Link</button><button type="button" class="button secondary" id="atur-awal">Kembalikan teks awal</button></div>'
+    +'</div><div class="wa-chat" aria-label="Contoh tampilan di WhatsApp"><div class="wa-atas"><i>'+icon('profile')+'</i><b id="wa-nama"></b></div><div id="atur-hasil"></div></div></div><div id="atur-galat" role="alert"></div>'
+    +'<div class="form-actions"><button type="button" class="button secondary" id="atur-batal">Batal</button><button type="button" class="button" id="atur-simpan">Simpan</button></div>');
+  const t=$('atur-teks'),hasil=()=>{isi[j]=t.value;$('wa-nama').textContent=contoh[j]||'Grup / status';$('atur-hasil').innerHTML=chatWa(isiPesan(t.value,contoh[j],j==='kelompok'));},
+  pilih=k=>{j=k;t.value=isi[k];document.querySelectorAll('[data-jenis-pesan]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.jenisPesan===k));
+    document.querySelector('[data-sisip="[nama]"]').hidden=k==='umum';
+    $('atur-info').textContent=k==='umum'?'Tanpa nama tamu. [link] diganti link undangan.':'[nama] diganti nama '+(k==='kelompok'?'kelompok':'tamu')+', [link] diganti link undangannya.';hasil();};
+  t.oninput=()=>{$('atur-galat').innerHTML='';hasil();};
+  document.querySelectorAll('[data-jenis-pesan]').forEach(b=>b.onclick=()=>pilih(b.dataset.jenisPesan));
+  document.querySelectorAll('[data-sisip]').forEach(b=>b.onclick=()=>{t.focus();t.setRangeText(b.dataset.sisip,t.selectionStart,t.selectionEnd,'end');t.oninput();});
+  $('atur-awal').onclick=()=>{t.value=teksAwal(j);t.oninput();};
+  $('atur-batal').onclick=()=>$('modal').close();
+  $('atur-simpan').onclick=async e=>{
+    const b=e.currentTarget,galat=x=>{$('atur-galat').innerHTML='<div class="error">'+esc(x)+'</div>';};
+    // Tanpa link tamu tidak bisa membuka undangan; tanpa [nama] tamu tidak disebut
+    for(const k in JENIS_PESAN){const v=isi[k].trim();if(!v)continue;if(!/\[link\]/i.test(v)){pilih(k);galat('Pesan '+JENIS_PESAN[k][0].toLowerCase()+' belum ada [link]. Ketuk "+ Link".');return;}
+      if(k!=='umum'&&!/\[nama\]/i.test(v)){pilih(k);galat('Pesan '+JENIS_PESAN[k][0].toLowerCase()+' belum ada [nama]. Ketuk "+ Nama".');return;}}
+    const p=db.profile[0]||{name:'Hasanudin',partner:'Efani Angreini'},baru={};
+    for(const k in JENIS_PESAN){const v=isi[k].trim();baru[JENIS_PESAN[k][1]]=v===teksAwal(k).trim()?'':v;}
+    b.disabled=true;b.textContent='Menyimpan…';
+    try{await save({collection:'profile',action:'save',id:p.id||'wedding-profile',version:p.version||0,requestId:uuid(),data:C.validate('profile',{...p,...baru})});$('modal').close();toast('Isi pesan disimpan.');}
+    catch(x){galat(x.message||'Belum tersimpan. Coba lagi.');b.disabled=false;b.textContent='Simpan';}
+  };
+  pilih('umum');
+}
 const waLink=(kontak,pesan)=>{let n=String(kontak||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);else if(n.startsWith('8'))n='62'+n;return 'https://wa.me/'+(/^\d{10,15}$/.test(n)?n:'')+'?text='+encodeURIComponent(pesan);};
 const digitalTerkirim=g=>I.read(g).digital;
 invitationLink=x=>linkTamu(x.name,kelompokTamu(x));
@@ -4881,7 +4926,7 @@ drawInvitationRows=function(){
   pasangSinkron();const ekspor=$('export');if(ekspor&&route==='guests'){ekspor.title='Unduh daftar undangan (CSV)';ekspor.setAttribute('aria-label',ekspor.title);[...ekspor.childNodes].forEach(n=>{if(n.nodeType===3)n.remove();});}
   let bar=$('undangan-umum');
   const daftar=route==='guests'&&guestTab!=='book';$('view').classList.toggle('daftar-undangan',daftar);if(!daftar){bar?.remove();return;}
-  if(!bar){const tempat=document.querySelector('#view .toolbar');if(tempat){bar=document.createElement('div');bar.id='undangan-umum';bar.innerHTML='<div><strong></strong><span></span></div><button type="button" class="button secondary" title="Tanpa nama tamu, untuk grup dan status">'+icon('whatsapp')+'Undangan umum</button>';bar.querySelector('button').onclick=()=>shareGuestInvitation();tempat.before(bar);}}
+  if(!bar){const tempat=document.querySelector('#view .toolbar');if(tempat){bar=document.createElement('div');bar.id='undangan-umum';bar.innerHTML='<div><strong></strong><span></span></div><div class="umum-aksi"><button type="button" class="button secondary" title="Tanpa nama tamu, untuk grup dan status">'+icon('whatsapp')+'Undangan umum</button>'+(C.can(principal,'profile',true)?'<button type="button" class="button secondary" id="atur-pesan" title="Atur isi pesan" aria-label="Atur isi pesan undangan">'+icon('settings')+'</button>':'')+'</div>';if(bar.querySelector('#atur-pesan'))bar.querySelector('#atur-pesan').onclick=aturPesan;bar.querySelector('button').onclick=()=>shareGuestInvitation();tempat.before(bar);}}
   if(bar){bar.querySelector('strong').textContent=db.guests.length+' undangan';bar.querySelector('span').textContent=db.guests.filter(digitalTerkirim).length+' terkirim'+(ucapanData?' · '+db.guests.filter(sudahDibuka).length+' dibuka':'');}
   $('view').classList.toggle('satu-halaman',db.guests.length<=10);
   $('records').querySelectorAll('tr[data-row-id]').forEach(tr=>{
@@ -5034,6 +5079,7 @@ render=function(){
 reload();
 </script></body></html>
 
+<style id="atur-pesan-gaya">html body:not(:has(#gateway-login)) .sidebar .brand .sidebar-mode.sidebar-mode{background:#ffffff26!important;color:#fff!important;border-color:#ffffff59!important}.sidebar .sidebar-mode svg{stroke:#fff;stroke-width:2.2}#undangan-umum>.umum-aksi.umum-aksi{display:flex;flex-direction:row;align-items:center;gap:8px;flex:none}#undangan-umum #atur-pesan{width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:11px;display:grid;place-items:center;border-radius:12px}#undangan-umum #atur-pesan svg{width:20px;height:20px}#atur-teks{width:100%;margin-top:8px;font:inherit;font-size:16px;line-height:1.4;color:inherit;background:var(--white);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}#atur-info{margin:8px 0 0}.atur-sisip{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.atur-sisip .button{min-height:38px;padding:6px 12px;font-size:13px}.atur-sisip .button[hidden]{display:none!important}#atur-awal{margin-left:auto}.atur-dua{display:grid;gap:14px}.atur-dua>div{min-width:0}.wa-chat{margin-top:8px;border-radius:12px;overflow:hidden;background:#efeae2;color:#111b21;border:1px solid #d1c9bd;font-family:Roboto,"Segoe UI",system-ui,sans-serif}.wa-atas{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#008069;color:#fff;font-size:15px}.wa-atas i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffffff38}.wa-atas svg{width:18px;height:18px;stroke:#fff}#atur-hasil{padding:12px 10px 14px 34px;max-height:440px;overflow-y:auto}.wa-pesan{position:relative;margin-left:auto;width:fit-content;max-width:100%;padding:4px;border-radius:9px 0 9px 9px;background:#d9fdd3;box-shadow:0 1px 1px #0b141a26}.wa-pesan::after{content:"";position:absolute;top:0;right:-7px;border:4px solid transparent;border-top-color:#d9fdd3;border-left-color:#d9fdd3}.wa-kartu{border-radius:7px;overflow:hidden;background:#cfeec9}.wa-kartu img{display:block;width:100%;aspect-ratio:1200/630;object-fit:cover}.wa-kartu div{padding:7px 9px;display:grid;gap:2px;font-size:13px;line-height:1.3}.wa-kartu span,.wa-kartu small{color:#667781;font-size:12px}.wa-teks{padding:5px 6px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.2px;line-height:1.36}.wa-teks a{color:#027eb5}.wa-jam{display:flex;justify-content:flex-end;align-items:center;gap:3px;padding:0 5px 2px;font-size:11px;color:#667781}.wa-jam svg{width:16px;height:11px;fill:none;stroke:#53bdeb;stroke-width:1.5}@media(min-width:801px){.atur-dua{grid-template-columns:1fr 1fr}#atur-teks{height:330px}#atur-hasil{max-height:390px}}</style>
 <style id="rapi-hp">#modal#modal #new-budget-file{width:1px!important;min-width:0!important;height:1px!important;min-height:0!important;padding:0!important}@media(max-width:360px){#view#view#view table.table.compact-guestbook-table thead tr th:nth-child(n){font-size:10px!important;letter-spacing:0!important;padding-inline:1px!important}}@media(max-width:800px){#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(3){display:none!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(1){width:26%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(2){width:17%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(4){width:13%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(5){width:18%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(6){width:11%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(7){width:15%!important}#view#view#view table.table.compact-guestbook-table td:is(:nth-child(1),:nth-child(4)),#view#view#view table.table.compact-guestbook-table td:nth-child(1) .invite-name-button,#view#view#view table.table.compact-guestbook-table .guestbook-presence{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.3!important}}</style>
 <style id="sepucuk-app-theme">
 /* Shared wedding identity: charcoal, wine, champagne. */
