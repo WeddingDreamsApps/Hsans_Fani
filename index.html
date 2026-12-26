@@ -4778,10 +4778,33 @@ function kirimUndangan(g){
   if($('undangan-batal'))$('undangan-batal').onclick=async e=>{e.target.disabled=true;try{await tandaiTerkirim(g.id,false);$('modal').close();}catch(x){toast(x.message);e.target.disabled=false;}};
 }
 shareGuestInvitation=kirimUndangan;invitationModal=kirimUndangan;
+// Ambil data terbaru dari server tanpa memuat ulang halaman; gagal pun daftar yang ada tetap tampil
+let sedangSinkron=false;
+async function sinkronUndangan(){
+  if(sedangSinkron)return;if(busy){toast('Tunggu proses sebelumnya selesai.');return;}
+  sedangSinkron=true;tandaiSinkron();
+  try{
+    const sebelum=db;
+    if(live){
+      const r=await rpc('loadData');
+      // Kalau ada yang disimpan selama menunggu, data di layar sudah lebih baru
+      if(db===sebelum&&!busy){db=r.data;email=r.email;principal=r.actor;if(!$('modal')?.open)render();}
+    }
+    if(principal.owner){await muatUcapan();if(ucapanGalat)throw Error(ucapanGalat);}
+    toast('Data sudah terbaru.');
+  }catch(e){toast('Belum bisa sinkron. '+(e.message||'Periksa koneksi internet.'));}
+  finally{sedangSinkron=false;tandaiSinkron();}
+}
+function tandaiSinkron(){const b=$('sinkron-undangan');if(b){b.classList.toggle('berputar',sedangSinkron);b.disabled=sedangSinkron;b.setAttribute('aria-busy',sedangSinkron);}}
+function pasangSinkron(ekspor){
+  let b=$('sinkron-undangan');const perlu=ekspor&&route==='guests'&&guestTab!=='book';if(!perlu){b?.remove();return;}
+  if(!b){b=document.createElement('button');b.type='button';b.id='sinkron-undangan';b.className='button secondary';b.title='Sinkronkan data terbaru';b.setAttribute('aria-label',b.title);b.innerHTML=icon('refresh');b.onclick=sinkronUndangan;}
+  ekspor.before(b);tandaiSinkron();
+}
 const gambarTamuSebelumUndangan=drawInvitationRows;
 drawInvitationRows=function(){
   gambarTamuSebelumUndangan();
-  const ekspor=$('export');if(ekspor&&route==='guests'){ekspor.title='Unduh daftar undangan (CSV)';ekspor.setAttribute('aria-label',ekspor.title);[...ekspor.childNodes].forEach(n=>{if(n.nodeType===3)n.remove();});}
+  pasangSinkron($('export'));const ekspor=$('export');if(ekspor&&route==='guests'){ekspor.title='Unduh daftar undangan (CSV)';ekspor.setAttribute('aria-label',ekspor.title);[...ekspor.childNodes].forEach(n=>{if(n.nodeType===3)n.remove();});}
   let bar=$('undangan-umum');
   const daftar=route==='guests'&&guestTab!=='book';$('view').classList.toggle('daftar-undangan',daftar);if(!daftar){bar?.remove();return;}
   if(!bar){const tempat=document.querySelector('#view .toolbar');if(tempat){bar=document.createElement('div');bar.id='undangan-umum';bar.innerHTML='<div><strong></strong><span></span></div><button type="button" class="button secondary" title="Tanpa nama tamu, untuk grup dan status">'+icon('whatsapp')+'Undangan umum</button>';bar.querySelector('button').onclick=()=>shareGuestInvitation();tempat.before(bar);}}
@@ -4998,5 +5021,6 @@ html .button:focus-visible,html button:focus-visible{outline:2px solid #bd936a;o
 @media print{html body:not(:has(#gateway-login)){background:#fff;color:#222}html body:not(:has(#gateway-login)) #view :is(.card,.metric){background:#fff;box-shadow:none;color:#222}}
 
 .hasil-undangan:empty{display:none}.hasil-undangan{margin-top:8px}.hasil-undangan button{display:block;width:100%;min-height:44px;text-align:left;padding:7px 11px;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font:inherit;cursor:pointer}.hasil-undangan strong{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}.hasil-undangan small{display:block;font-size:12px;color:var(--muted);margin-top:1px}.hasil-undangan p{font-size:12px;color:var(--muted);margin:2px 0 0}#book-entry-form#book-entry-form#book-entry-form [hidden][hidden]{display:none!important}#book-cari-kotak{margin-bottom:12px}#book-entry-form#book-entry-form .pilih-jenis{margin:0 0 14px}
+#view#view .toolbar.invitation-toolbar:has(#sinkron-undangan){grid-template-columns:minmax(0,1fr) minmax(110px,170px) 36px 36px}#view .invitation-toolbar #sinkron-undangan{grid-column:3;grid-row:1;width:36px!important;min-width:0!important;height:40px!important;min-height:40px!important;margin:0!important;padding:0!important;display:grid!important;place-items:center}#view .invitation-toolbar:has(#sinkron-undangan) #export{grid-column:4}#sinkron-undangan svg{margin:0;width:17px;height:17px}#sinkron-undangan.berputar svg{animation:putar-sinkron .9s linear infinite}@keyframes putar-sinkron{to{transform:rotate(360deg)}}@media(max-width:800px){#view#view .toolbar.invitation-toolbar:has(#sinkron-undangan){grid-template-columns:minmax(0,1fr) 100px 36px 36px}}@media(max-width:800px) and (prefers-reduced-motion:reduce){#sinkron-undangan.berputar svg{animation-duration:2s}}
 #view table.table.compact-guestbook-table td.guest-transfer-via.guest-transfer-via{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;overflow-wrap:normal!important;word-break:normal!important;font-size:10px!important;line-height:1.25;padding-left:1px!important;padding-right:1px!important;text-align:center}
 </style>
