@@ -4758,7 +4758,7 @@ guestTabControls=function(){guestControlsBeforeQr();if(route!=='guests')return;l
 /* Display only. Original records, editors and action handlers stay authoritative. */
 function alignFeatureRows(){
  const view=document.getElementById('view');if(!view)return;
- view.classList.toggle('dashboard-no-currency',route==='dashboard');view.classList.toggle('compact-guests-view',route==='guests');view.classList.toggle('daftar-undangan',route==='guests'&&guestTab!=='book');
+ view.classList.toggle('dashboard-no-currency',route==='dashboard');view.classList.toggle('preparation-view',route==='admin');view.classList.toggle('compact-guests-view',route==='guests');view.classList.toggle('daftar-undangan',route==='guests'&&guestTab!=='book');
  view.querySelectorAll('table.table:not(.user-permission-matrix)').forEach(table=>{
   const heads=[...table.querySelectorAll('thead th')];if(heads.length<2)return;
   table.classList.add('aligned-data-table');
@@ -5034,6 +5034,7 @@ render=function(){
 reload();
 </script></body></html>
 
+<style id="rapi-hp">#modal#modal #new-budget-file{width:1px!important;min-width:0!important;height:1px!important;min-height:0!important;padding:0!important}@media(max-width:360px){#view#view#view table.table.compact-guestbook-table thead tr th:nth-child(n){font-size:10px!important;letter-spacing:0!important;padding-inline:1px!important}}@media(max-width:800px){#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(3){display:none!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(1){width:26%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(2){width:17%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(4){width:13%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(5){width:18%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(6){width:11%!important}#view#view#view table.table.compact-guestbook-table :is(th,td):nth-child(7){width:15%!important}#view#view#view table.table.compact-guestbook-table td:is(:nth-child(1),:nth-child(4)),#view#view#view table.table.compact-guestbook-table td:nth-child(1) .invite-name-button,#view#view#view table.table.compact-guestbook-table .guestbook-presence{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;line-height:1.3!important}}</style>
 <style id="sepucuk-app-theme">
 /* Shared wedding identity: charcoal, wine, champagne. */
 html:root,html[data-theme="dark"]{--pink:#7d3c51;--pink-dark:#632c40;--tint:#f1e5e7;--ink:#332a2f;--muted:#766872;--line:#e5d9d7;--bg:#f7f1eb;--white:#fffaf5;--radius:18px}
