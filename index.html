@@ -4727,7 +4727,13 @@ const UNDANGAN={alamat:'https://weddingdreamsapps.github.io/Efani-Hasanudin/',me
 // Undangan kelompok (grup WhatsApp): satu baris, satu link untuk semua anggota, tanpa konfirmasi kehadiran
 const KELOMPOK='Undangan kelompok',kelompokTamu=g=>!!g&&g.group===KELOMPOK;
 const linkTamu=(nama,kelompok)=>UNDANGAN.alamat+(nama?(kelompok?'?grup=':'?to=')+encodeURIComponent(String(nama).trim()).replace(/%20/g,'+'):'');
-const pesanUndangan=(nama,kelompok)=>"Assalamu'alaikum Wr. Wb.\n\n"+(nama?'Yth. *'+nama+'*\n':'')+'Kami mengundang Bapak/Ibu/Saudara/i ke akad nikah kami:\n\n*'+UNDANGAN.mempelai+'*\n'+UNDANGAN.waktu+'\n'+UNDANGAN.tempat+'\n\nUndangan: '+linkTamu(nama,kelompok)+'\n\nLokasi: '+UNDANGAN.peta+'\n\nKehadiran dan doanya sangat berarti bagi kami.';
+const pesanUndangan=(nama,kelompok)=>{
+  const n=String(nama||'').trim(),yth=n?'Yth. *'+(kelompok&&!/^(keluarga|kel\.)/i.test(n)?'Keluarga besar ':'')+n+'*\n\n':'';
+  return "Assalamu'alaikum Wr. Wb.\n\n"+yth+'Dengan memohon rahmat dan rida Allah SWT, kami '+(kelompok?'ingin berbagi kabar bahagia sekaligus mengundang teman-teman semua ke':'mengundang Bapak/Ibu/Saudara/i untuk hadir di')+' akad nikah kami:\n\n*'+UNDANGAN.mempelai+'*\n'+UNDANGAN.waktu+'\n'+UNDANGAN.tempat+'\n\nUndangan lengkap dan petunjuk lokasi:\n'+linkTamu(nama,kelompok)+'\n\n'
+    +(kelompok?'Mohon maaf undangan ini kami sampaikan secara digital, karena kami belum bisa menemui teman-teman satu per satu.\n\nKami senang sekali kalau teman-teman bisa hadir. Yang berhalangan karena jarak, doanya sudah sangat berarti. Ucapan dan doa bisa ditulis langsung di dalam undangan.'
+      :'Mohon maaf undangan ini kami sampaikan secara digital, karena kami belum bisa datang langsung menemui Bapak/Ibu/Saudara/i. Semoga tidak mengurangi rasa hormat kami.\n\nMohon isi konfirmasi hadir di dalam undangan, supaya kami bisa menyambut dengan baik.\n\nKehadiran dan doanya sangat berarti bagi kami.')
+    +"\n\nWassalamu'alaikum Wr. Wb.";
+};
 const waLink=(kontak,pesan)=>{let n=String(kontak||'').replace(/\D/g,'');if(n.startsWith('0'))n='62'+n.slice(1);else if(n.startsWith('8'))n='62'+n;return 'https://wa.me/'+(/^\d{10,15}$/.test(n)?n:'')+'?text='+encodeURIComponent(pesan);};
 const digitalTerkirim=g=>I.read(g).digital;
 invitationLink=x=>linkTamu(x.name,kelompokTamu(x));
