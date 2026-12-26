@@ -1,0 +1,17 @@
+{
+  "id": "/Hsans_Fani/",
+  "name": "Siap Nikah",
+  "short_name": "Siap Nikah",
+  "description": "Ruang bersama untuk menyiapkan hari pernikahan.",
+  "lang": "id",
+  "start_url": "/Hsans_Fani/",
+  "scope": "/Hsans_Fani/",
+  "display": "standalone",
+  "background_color": "#32466e",
+  "theme_color": "#32466e",
+  "icons": [
+    {"src": "ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "ikon-penuh.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
