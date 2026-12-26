@@ -2205,7 +2205,7 @@ function invitationDetails(row){
  if(!row)return;
  const meta=I.read(row),actual=C.attendance(row).length;
  const fields=[{label:'Nama',value:row.name},...I.details(row),{label:'Pengiriman',value:I.channels(meta).join(' · ')},{label:'Kehadiran',value:actual?'Hadir '+numberFormat(actual):'Belum hadir'}];
- if(niatHadir(row.name))fields.push({label:'Konfirmasi dari undangan',value:niatHadir(row.name)});
+ if(niatHadir(row))fields.push({label:'Konfirmasi dari undangan',value:niatHadir(row)});
  if(row.qrTransfer){fields.push({label:'Transfer '+(row.qrTransfer.destination||'BCA'),value:numberFormat(row.qrTransfer.amount)},{label:'Verifikasi transfer',value:row.qrTransfer.status==='verified'?'Sudah diverifikasi':'Menunggu verifikasi'});}
  openModal('Rincian undangan','<dl class="invitation-detail-grid">'+fields.map(item=>'<div class="invitation-detail-field"><dt>'+esc(item.label)+'</dt><dd>'+esc(item.value)+'</dd></div>').join('')+'</dl>'+(row.files||[]).map(file=>'<button type="button" class="button secondary" data-guest-proof="'+esc(file.id)+'">'+icon('attach')+'Lihat '+esc(file.name)+'</button>').join('')+(row.qrTransfer?.status==='pending'&&C.can(principal,'guests',true)?'<div class="field"><label><input type="checkbox" id="transfer-bank-checked"> Saya sudah memeriksa uang masuk di rekening/dompet tujuan</label></div><button class="button" id="confirm-guest-transfer" disabled>Konfirmasi uang diterima</button>':'')+'<div class="modal-foot"><button id="invite-detail-back" class="btn" type="button">Kembali</button></div>');
  if(row.files?.length)document.querySelectorAll('[data-guest-proof]').forEach(button=>button.onclick=()=>openFile('guests',row,button.dataset.guestProof));
@@ -4789,11 +4789,33 @@ edit=function(key,record){
 let saringUcapan='tunggu',ucapanData=null,ucapanGalat='',ucapanDiambil=0;
 // Konfirmasi kehadiran dari undangan, dicocokkan dengan Daftar Undangan lewat nama (data terbaru di urutan pertama)
 const rapiNama=n=>String(n||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim(),sebutHadir={hadir:'Akan hadir',tidak:'Tidak hadir'};
-function niatHadir(nama){const n=rapiNama(nama),x=n&&(ucapanData||[]).find(x=>sebutHadir[x.hadir]&&rapiNama(x.nama)===n);return x?sebutHadir[x.hadir]:'';}
+const idKonfirmasi=x=>'rsvp-'+x.id;
+function niatHadir(g){const n=rapiNama(g.name),ada=(ucapanData||[]).filter(x=>sebutHadir[x.hadir]),x=ada.find(x=>idKonfirmasi(x)===g.id)||(n&&ada.find(x=>rapiNama(x.nama)===n));return x?sebutHadir[x.hadir]:'';}
+// Tamu yang konfirmasi tetapi belum ada di Daftar Undangan ditambahkan sekali; kalau dihapus tidak ditambahkan lagi
+let sedangMasuk=false;
+async function masukkanKonfirmasi(){
+  if(sedangMasuk||busy||!ready||!principal.owner||!ucapanData||$('modal')?.open)return;
+  const kunci='siap-nikah-konfirmasi-masuk';let sudah=[];try{sudah=JSON.parse(localStorage.getItem(kunci)||'[]');}catch{}
+  const tandai=id=>{sudah.push(id);try{localStorage.setItem(kunci,JSON.stringify(sudah));}catch{}};
+  sedangMasuk=true;let jumlah=0;
+  try{
+    for(const x of ucapanData.filter(x=>sebutHadir[x.hadir])){
+      const id=idKonfirmasi(x),nama=String(x.nama||'').trim(),ada=()=>db.guests.some(g=>g.id===id||(rapiNama(nama)&&rapiNama(g.name)===rapiNama(nama)));
+      if(sudah.includes(id)||!nama||ada())continue;
+      const data={name:nama,group:'',contact:'',address:'',event:'Resepsi',quota:1,attending:0,status:'Belum dikirim',deliveryStatus:'Dikirim',attendanceLedger:'[]',notes:I.encode({type:'Digital',side:'Bersama',digital:true,note:'Masuk otomatis dari konfirmasi di undangan.'})};
+      await save({collection:'guests',action:'save',id,version:0,requestId:id,data:C.validate('guests',data)});
+      tandai(id);if(ada())jumlah++;
+    }
+  }catch(e){console.warn('Konfirmasi belum masuk ke daftar',e);}
+  finally{sedangMasuk=false;}
+  if(jumlah)toast(jumlah+' tamu dari undangan masuk ke Daftar Undangan.');
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready&&principal.owner&&Date.now()-ucapanDiambil>60000)muatUcapan();});
 async function muatUcapan(){
   ucapanDiambil=Date.now();
   try{ucapanData=(await rpc('listUcapan')).ucapan;ucapanGalat='';}catch(e){ucapanGalat=e.message||'Ucapan belum bisa dimuat.';}
   gambarUcapan();if(route==='guests'&&!$('modal')?.open)drawRows();
+  await masukkanKonfirmasi();
 }
 function bukaUcapan(){saringUcapan='tunggu';ucapanDiambil=0;go('ucapan');}
 function gambarUcapan(){
@@ -4823,10 +4845,10 @@ function gambarUcapan(){
   });
 }
 // Keterangan konfirmasi di bawah nama pada Daftar Undangan
-const drawRowsSebelumHadir=drawRows;
-drawRows=function(){
+const drawRowsSebelumHadir=drawInvitationRows;
+drawInvitationRows=function(){
   drawRowsSebelumHadir();if(route!=='guests'||guestTab==='book')return;
-  document.querySelectorAll('#view tr[data-row-id]').forEach(tr=>{const g=db.guests.find(x=>x.id===tr.dataset.rowId),niat=g&&niatHadir(g.name),sel=tr.cells[0];if(!niat||!sel||sel.querySelector('.niat-hadir'))return;const s=document.createElement('small');s.className='niat-hadir'+(niat==='Akan hadir'?' ya':'');s.textContent=niat;sel.append(s);});
+  document.querySelectorAll('#view tr[data-row-id]').forEach(tr=>{const g=db.guests.find(x=>x.id===tr.dataset.rowId),niat=g&&niatHadir(g),sel=tr.cells[0];if(!niat||!sel||sel.querySelector('.niat-hadir'))return;const s=document.createElement('span');s.className='niat-hadir'+(niat==='Akan hadir'?' ya':'');s.textContent=niat;sel.append(s);});
 };
 const renderSebelumUcapan=render;
 render=function(){
